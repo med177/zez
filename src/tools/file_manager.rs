@@ -470,18 +470,15 @@ pub fn file_manager_kind_label(is_dir: bool, ext: &str) -> String {
 
 /// Bir dosya veya klasörün gizli olup olmadığını kontrol eder.
 fn is_entry_hidden(name: &str, _metadata: &fs::Metadata) -> bool {
-    if name.starts_with('.') {
-        return true;
-    }
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::fs::MetadataExt;
         const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
-        (_metadata.file_attributes() & FILE_ATTRIBUTE_HIDDEN) != 0
+        name.starts_with('.') || (_metadata.file_attributes() & FILE_ATTRIBUTE_HIDDEN) != 0
     }
     #[cfg(not(target_os = "windows"))]
     {
-        false
+        name.starts_with('.')
     }
 }
 
@@ -585,18 +582,16 @@ pub fn sort_file_manager_entries(
 
 /// Dosya veya klasörün sembolik bağlantı ya da Windows junction (reparse point) olup olmadığını kontrol eder.
 fn is_symlink_or_reparse_point(meta: &fs::Metadata) -> bool {
-    if meta.file_type().is_symlink() {
-        return true;
-    }
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::fs::MetadataExt;
         const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x0400;
-        (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+        meta.file_type().is_symlink()
+            || (meta.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT) != 0
     }
     #[cfg(not(target_os = "windows"))]
     {
-        false
+        meta.file_type().is_symlink()
     }
 }
 
