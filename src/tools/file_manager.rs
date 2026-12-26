@@ -237,6 +237,28 @@ pub enum FileManagerSortColumn {
     Size,
 }
 
+impl FileManagerSortColumn {
+    /// Yapılandırma dosyasında saklanacak sabit anahtar.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Name => "name",
+            Self::Modified => "modified",
+            Self::Type => "type",
+            Self::Size => "size",
+        }
+    }
+
+    /// Yapılandırma anahtarından sıralama sütununu çözer; bilinmeyen değerlerde `Name` döner.
+    pub fn from_config_str(value: Option<&str>) -> Self {
+        match value.map(str::trim) {
+            Some(s) if s.eq_ignore_ascii_case("modified") => Self::Modified,
+            Some(s) if s.eq_ignore_ascii_case("type") => Self::Type,
+            Some(s) if s.eq_ignore_ascii_case("size") => Self::Size,
+            _ => Self::Name,
+        }
+    }
+}
+
 /// Dosya yöneticisinde sıralama yönü.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileManagerSortOrder {
@@ -250,6 +272,22 @@ impl FileManagerSortOrder {
         match self {
             Self::Asc => Self::Desc,
             Self::Desc => Self::Asc,
+        }
+    }
+
+    /// Yapılandırma dosyasında saklanacak sabit anahtar.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Asc => "asc",
+            Self::Desc => "desc",
+        }
+    }
+
+    /// Yapılandırma anahtarından sıralama yönünü çözer; bilinmeyen değerlerde `Asc` döner.
+    pub fn from_config_str(value: Option<&str>) -> Self {
+        match value.map(str::trim) {
+            Some(s) if s.eq_ignore_ascii_case("desc") => Self::Desc,
+            _ => Self::Asc,
         }
     }
 }

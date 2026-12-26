@@ -118,6 +118,13 @@ pub struct GuiConfig {
     pub editor_format_on_save: Option<bool>,
     pub editor_auto_save: Option<bool>,
     pub editor_workspaces: BTreeMap<String, SavedEditorWorkspace>,
+
+    // Dosya Yöneticisi kalıcı görünüm ve sıralama ayarları
+    pub fm_view_mode: Option<String>,
+    pub fm_sort_col: Option<String>,
+    pub fm_sort_order: Option<String>,
+    pub fm_show_hidden: Option<bool>,
+    pub fm_info_open: Option<bool>,
 }
 
 pub fn gui_config_path() -> PathBuf {
@@ -253,6 +260,11 @@ mod tests {
         assert!(cfg.window_bounds.is_none());
         assert!(cfg.toolkit_collapsed_groups.is_none());
         assert!(cfg.editor_workspaces.is_empty());
+        assert!(cfg.fm_view_mode.is_none());
+        assert!(cfg.fm_sort_col.is_none());
+        assert!(cfg.fm_sort_order.is_none());
+        assert!(cfg.fm_show_hidden.is_none());
+        assert!(cfg.fm_info_open.is_none());
     }
 
     #[test]
@@ -290,6 +302,11 @@ mod tests {
             editor_terminal_shell: Some("PowerShell".to_string()),
             editor_launch_action: Some("build".to_string()),
             last_editor_active_file: Some("src/main.rs".to_string()),
+            fm_view_mode: Some("grid".to_string()),
+            fm_sort_col: Some("modified".to_string()),
+            fm_sort_order: Some("desc".to_string()),
+            fm_show_hidden: Some(true),
+            fm_info_open: Some(true),
             ..Default::default()
         };
         cfg.editor_workspaces.insert(
@@ -315,6 +332,11 @@ mod tests {
         assert_eq!(loaded.editor_terminal_height, Some(280.0));
         assert_eq!(loaded.editor_terminal_shell.as_deref(), Some("PowerShell"));
         assert_eq!(loaded.editor_workspaces, cfg.editor_workspaces);
+        assert_eq!(loaded.fm_view_mode.as_deref(), Some("grid"));
+        assert_eq!(loaded.fm_sort_col.as_deref(), Some("modified"));
+        assert_eq!(loaded.fm_sort_order.as_deref(), Some("desc"));
+        assert_eq!(loaded.fm_show_hidden, Some(true));
+        assert_eq!(loaded.fm_info_open, Some(true));
 
         // Üzerine yazma testi (geçici dosya kalmamalı)
         cfg.editor_font_size = Some(20.0);

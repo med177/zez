@@ -284,3 +284,11 @@ Yeni kayıtlar her zaman dosyanın **en altına** `## [YYYY-MM-DD] <tür> | <ba�
 ## [2026-12-26] fix | Re-entrant `weak.update` paniği (`0xc0000409`) düzeltildi
 - **Özet:** `handle_internal_drop` ve `on_mouse_up_out` içinde `self` entity'si zaten borrow edilmişken `clear_all_cross_window_drag_previews(cx)` tüm pencerelere (kendi penceresi dahil) `weak.update(...)` çağırarak Windows `WndProc` sınırında `0xc0000409` abort'una yol açıyordu. `clear_cross_window_drag_previews(skip_id: Option<WindowId>, cx)` olarak güncellendi; `self.cross_drag_preview` doğrudan temizlenip kendi `WindowId`'si atlanıyor.
 - **Doğrulama:** `cargo fmt --all` ve `cargo check --workspace` (0 uyarı) geçti; `zez-gui.exe` debugger'da açık olduğu için link yazımı `os error 5` verdi.
+
+## [2026-12-26] feat | Dosya yöneticisi kalıcı görünüm ve sıralama ayarları
+- **Özet:** `GuiConfig` içine geriye dönük uyumlu `fm_view_mode`, `fm_sort_col`, `fm_sort_order`, `fm_show_hidden` ve `fm_info_open` alanları eklendi. `FileManagerSortColumn` ve `FileManagerSortOrder` için `as_str` / `from_config_str` yardımcıları yazıldı. `FileManagerWindowView` açılışta bu ayarları yüklüyor (ızgara önizlemeleri ve açık ise Özellikler paneli dahil) ve her değişiklikte UI'ı bloklamadan `FM_PREFS_SAVE_GEN` sıralama sayacıyla arka planda atomik kaydediyor.
+- **Doğrulama:** `cargo check --workspace`, `cargo test -p zez --lib` (68 passed; 0 failed), `cargo clippy -p zez --all-targets -- -D warnings`, `cargo fmt --check` — tamamı başarılı.
+
+## [2026-12-26] fix | Dosya yöneticisi boş alana tıklanınca seçim temizleme
+- **Özet:** `FileManagerWindowView::clear_selection` eklendi ve `fm-content-drop-zone` üzerine `.on_click(...)` bağlandı. Boş alana tıklandığında seçili öğeler/çapa temizleniyor, odak kök görünüme dönüyor ve Özellikler (Inspector) paneli açıksa otomatik olarak açık kök dizini (`current_dir`) gösterecek şekilde yenileniyor. `fm-row`, `fm-tile` ve sütun sıralama başlıklarının (`fm-sort-*`) `.on_click` işleyicilerine `cx.stop_propagation()` eklendi.
+- **Doğrulama:** `cargo check -p zez-gui` (0 uyarı) ve `cargo fmt --check` başarılı.

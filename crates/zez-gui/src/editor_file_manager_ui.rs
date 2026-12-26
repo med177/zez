@@ -21,6 +21,7 @@ static SHARED_FM_CLIPBOARD: OnceLock<Mutex<Option<FileManagerClipboard>>> = Once
 static SHARED_FM_CLIP_EPOCH: AtomicU64 = AtomicU64::new(0);
 static SHARED_FM_FS_EPOCH: AtomicU64 = AtomicU64::new(0);
 static SHARED_FM_FS_EVENT: OnceLock<Mutex<(u64, Option<PathBuf>)>> = OnceLock::new();
+static FM_PREFS_SAVE_GEN: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum FmDropOp {
@@ -408,6 +409,22 @@ pub(crate) enum FileManagerViewMode {
     Grid,
 }
 
+impl FileManagerViewMode {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Details => "details",
+            Self::Grid => "grid",
+        }
+    }
+
+    fn from_config_str(value: Option<&str>) -> Self {
+        match value.map(str::trim) {
+            Some(s) if s.eq_ignore_ascii_case("grid") => Self::Grid,
+            _ => Self::Details,
+        }
+    }
+}
+
 fn is_zip_archive(path: &Path) -> bool {
     path.is_file()
         && path
@@ -716,6 +733,12 @@ impl FileManagerWindowView {
         address_input.update(cx, |state, cx| state.set_value(addr_text, window, cx));
 
         let quick_places = list_file_manager_quick_places();
+        let cfg = zez::load_gui_config();
+        let saved_view_mode = FileManagerViewMode::from_config_str(cfg.fm_view_mode.as_deref());
+        let saved_sort_col = FileManagerSortColumn::from_config_str(cfg.fm_sort_col.as_deref());
+        let saved_sort_order = FileManagerSortOrder::from_config_str(cfg.fm_sort_order.as_deref());
+        let saved_show_hidden = cfg.fm_show_hidden.unwrap_or(false);
+        let saved_info_open = cfg.fm_info_open.unwrap_or(false);
 
         let mut view = Self {
             dark_mode,
@@ -729,11 +752,11 @@ impl FileManagerWindowView {
             loading: false,
             error: None,
             status_message: None,
-            show_hidden: false,
-            view_mode: FileManagerViewMode::Details,
+            show_hidden: saved_show_hidden,
+            view_mode: saved_view_mode,
             editing_address: false,
-            sort_col: FileManagerSortColumn::Name,
-            sort_order: FileManagerSortOrder::Asc,
+            sort_col: saved_sort_col,
+            sort_order: saved_sort_order,
             selected_paths: Vec::new(),
             anchor_path: None,
             clipboard: None,
@@ -747,7 +770,7 @@ impl FileManagerWindowView {
             confirm_delete: Vec::new(),
             last_click: None,
             refresh_gen: 0,
-            info_open: false,
+            info_open: saved_info_open,
             info_loading: false,
             info_gen: 0,
             info_props: None,
@@ -770,6 +793,9 @@ impl FileManagerWindowView {
         };
 
         view.refresh_entries(cx);
+        if view.info_open {
+            view.refresh_inspector(cx);
+        }
         view.focus_handle.focus(window, cx);
 
         // Açık diğer Dosya Yöneticisi pencereleriyle pano & dosya listesi senkronizasyonu.
@@ -1372,6 +1398,20 @@ impl FileManagerWindowView {
         cx.notify();
     }
 
+    fn clear_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.focus_handle.focus(window, cx);
+        if self.selected_paths.is_empty() && self.anchor_path.is_none() {
+            return;
+        }
+        self.selected_paths.clear();
+        self.anchor_path = None;
+        self.last_click = None;
+        if self.info_open {
+            self.refresh_inspector(cx);
+        }
+        cx.notify();
+    }
+
     fn toggle_sort(&mut self, col: FileManagerSortColumn, cx: &mut Context<Self>) {
         if self.sort_col == col {
             self.sort_order = self.sort_order.toggled();
@@ -1387,7 +1427,33 @@ impl FileManagerWindowView {
             };
         }
         zez::sort_file_manager_entries(&mut self.entries, self.sort_col, self.sort_order);
+        self.persist_view_prefs();
         cx.notify();
+    }
+
+    /// Dosya yöneticisinin görsel görünüm ve sıralama tercihlerini arka planda atomik olarak kaydeder.
+    pub(crate) fn persist_view_prefs(&self) {
+        let seq = FM_PREFS_SAVE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
+        let view_mode = self.view_mode.as_str().to_string();
+        let sort_col = self.sort_col.as_str().to_string();
+        let sort_order = self.sort_order.as_str().to_string();
+        let show_hidden = self.show_hidden;
+        let info_open = self.info_open;
+        std::thread::spawn(move || {
+            if FM_PREFS_SAVE_GEN.load(Ordering::SeqCst) != seq {
+                return;
+            }
+            let mut cfg = zez::load_gui_config();
+            if FM_PREFS_SAVE_GEN.load(Ordering::SeqCst) != seq {
+                return;
+            }
+            cfg.fm_view_mode = Some(view_mode);
+            cfg.fm_sort_col = Some(sort_col);
+            cfg.fm_sort_order = Some(sort_order);
+            cfg.fm_show_hidden = Some(show_hidden);
+            cfg.fm_info_open = Some(info_open);
+            let _ = zez::save_gui_config(&cfg);
+        });
     }
 
     fn open_entry(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
@@ -2108,6 +2174,7 @@ impl Render for FileManagerWindowView {
                             FileManagerViewMode::Details => FileManagerViewMode::Grid,
                             FileManagerViewMode::Grid => FileManagerViewMode::Details,
                         };
+                        this.persist_view_prefs();
                         if this.view_mode == FileManagerViewMode::Grid {
                             this.schedule_grid_previews(cx);
                         }
@@ -2133,6 +2200,7 @@ impl Render for FileManagerWindowView {
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.show_hidden = !this.show_hidden;
+                        this.persist_view_prefs();
                         this.refresh_entries(cx);
                     })),
             )
@@ -2184,6 +2252,7 @@ impl Render for FileManagerWindowView {
                     .label(if is_en { "Info" } else { "Bilgi" })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.info_open = !this.info_open;
+                        this.persist_view_prefs();
                         if this.info_open {
                             this.refresh_inspector(cx);
                         }
@@ -2462,6 +2531,7 @@ impl Render for FileManagerWindowView {
                                     sort_indicator(FileManagerSortColumn::Name)
                                 ))
                                 .on_click(cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
                                     this.toggle_sort(FileManagerSortColumn::Name, cx);
                                 })),
                         )
@@ -2482,6 +2552,7 @@ impl Render for FileManagerWindowView {
                                     sort_indicator(FileManagerSortColumn::Modified)
                                 ))
                                 .on_click(cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
                                     this.toggle_sort(FileManagerSortColumn::Modified, cx);
                                 })),
                         )
@@ -2498,6 +2569,7 @@ impl Render for FileManagerWindowView {
                                     sort_indicator(FileManagerSortColumn::Type)
                                 ))
                                 .on_click(cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
                                     this.toggle_sort(FileManagerSortColumn::Type, cx);
                                 })),
                         )
@@ -2515,6 +2587,7 @@ impl Render for FileManagerWindowView {
                                     sort_indicator(FileManagerSortColumn::Size)
                                 ))
                                 .on_click(cx.listener(|this, _, _, cx| {
+                                    cx.stop_propagation();
                                     this.toggle_sort(FileManagerSortColumn::Size, cx);
                                 })),
                         );
@@ -2678,6 +2751,7 @@ impl Render for FileManagerWindowView {
                                                 .child(size_str),
                                         )
                                         .on_click(move |event: &ClickEvent, window, cx| {
+                                            cx.stop_propagation();
                                             fm_click.update(cx, |this, cx| {
                                                 this.handle_item_click(
                                                     click_path.clone(),
@@ -2837,6 +2911,7 @@ impl Render for FileManagerWindowView {
                                 .child(label_el)
                                 .on_click(cx.listener(
                                     move |this, event: &ClickEvent, window, cx| {
+                                        cx.stop_propagation();
                                         this.handle_item_click(path.clone(), event, window, cx);
                                     },
                                 ))
@@ -3108,6 +3183,9 @@ impl Render for FileManagerWindowView {
                                     );
                                 },
                             ))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.clear_selection(window, cx);
+                            }))
                             .on_mouse_down(
                                 MouseButton::Right,
                                 cx.listener(|this, ev: &MouseDownEvent, _, cx| {

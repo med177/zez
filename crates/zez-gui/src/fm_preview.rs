@@ -561,6 +561,7 @@ impl FileManagerWindowView {
                             .icon(IconName::X)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.info_open = false;
+                                this.persist_view_prefs();
                                 cx.notify();
                             })),
                     ),
