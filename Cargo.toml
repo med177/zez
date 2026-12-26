@@ -54,7 +54,7 @@ image = { version = "0.25.10", default-features = false, features = ["png", "jpe
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 
 [profile.dev]
-debug = true
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false

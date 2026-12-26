@@ -23,6 +23,7 @@ macro_rules! outp {
 
 pub mod dev;
 pub mod files;
+pub mod fm;
 pub mod net;
 pub mod output;
 pub mod pipe;

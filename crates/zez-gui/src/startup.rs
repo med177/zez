@@ -90,6 +90,8 @@ pub(crate) struct AppShell {
     _bounds_sub: Option<Subscription>,
     stage_label: SharedString,
     progress: f32,
+    initial_editor_dir: Option<PathBuf>,
+    initial_toolkit_path: Option<PathBuf>,
 }
 
 impl Drop for AppShell {
@@ -102,7 +104,12 @@ impl Drop for AppShell {
 }
 
 impl AppShell {
-    pub(crate) fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub(crate) fn new_with_launch(
+        initial_editor_dir: Option<PathBuf>,
+        initial_toolkit_path: Option<PathBuf>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let mut shell = Self {
             mode: ShellMode::Loading,
             startup_data: None,
@@ -118,6 +125,8 @@ impl AppShell {
             _bounds_sub: None,
             stage_label: "Sistem hazırlanıyor...".into(),
             progress: 15.,
+            initial_editor_dir,
+            initial_toolkit_path,
         };
         let handle = window.window_handle();
 
@@ -204,7 +213,30 @@ impl AppShell {
                 this.runtime = Some(startup_data.runtime.clone());
                 this.startup_data = Some(startup_data);
                 this.progress = 100.;
-                this.mode = ShellMode::Launcher;
+                if let Some(target) = this.initial_editor_dir.take() {
+                    if target.is_file() {
+                        let parent = target.parent().map(std::path::Path::to_path_buf);
+                        this.open_editor(parent, window, cx);
+                        if let Some(editor) = &this.editor {
+                            editor.update(cx, |ed, cx| {
+                                ed.open_file_in_tab(target, window, cx);
+                            });
+                        }
+                    } else {
+                        this.open_editor(Some(target), window, cx);
+                    }
+                } else if let Some(tk_path) = this.initial_toolkit_path.take() {
+                    this.open_toolkit(window, cx);
+                    if let Some(tk) = &this.toolkit {
+                        tk.update(cx, |app, cx| {
+                            app.initial_path = Some(tk_path);
+                            app.rebuild_plugin_param_inputs(window, cx);
+                            cx.notify();
+                        });
+                    }
+                } else {
+                    this.mode = ShellMode::Launcher;
+                }
 
                 let shell_entity = cx.entity().clone();
                 let tray_handle = crate::tray::init_tray_and_hotkey(handle, shell_entity, lang, cx);
@@ -1178,7 +1210,7 @@ impl AppShell {
                             .flex()
                             .flex_col()
                             .gap_6()
-                            .w(px(720.))
+                            .w(px(1020.))
                             .max_w(relative(1.0))
                             .child(
                                 div()
@@ -1326,6 +1358,81 @@ impl AppShell {
                                                                 },
                                                             )),
                                                     ),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w(px(260.))
+                                            .flex()
+                                            .flex_col()
+                                            .justify_between()
+                                            .gap_4()
+                                            .p_5()
+                                            .rounded_xl()
+                                            .border_1()
+                                            .border_color(border)
+                                            .bg(card_bg)
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .flex_col()
+                                                    .gap_2()
+                                                    .child(
+                                                        div()
+                                                            .flex()
+                                                            .items_center()
+                                                            .gap_2()
+                                                            .child(
+                                                                Icon::new(IconName::HardDrive)
+                                                                    .size(px(22.)),
+                                                            )
+                                                            .child(
+                                                                div()
+                                                                    .text_lg()
+                                                                    .font_weight(FontWeight::BOLD)
+                                                                    .child(if self.lang == Lang::En {
+                                                                        "File Manager"
+                                                                    } else {
+                                                                        "Dosya Yöneticisi"
+                                                                    }),
+                                                            ),
+                                                    )
+                                                    .child(
+                                                        div()
+                                                            .text_sm()
+                                                            .text_color(muted)
+                                                            .child(if self.lang == Lang::En {
+                                                                "Windows Explorer-style standalone window with copy, paste, ZIP, grid view, and SHA-256 inspector."
+                                                            } else {
+                                                                "Kopyala, yapıştır, ZIP, ızgara görünümü ve SHA-256 özellikler paneliyle bağımsız Explorer penceresi."
+                                                            }),
+                                                    ),
+                                            )
+                                            .child(
+                                                Button::new("launch-fm-btn")
+                                                    .cursor_pointer()
+                                                    .primary()
+                                                    .w_full()
+                                                    .label(if self.lang == Lang::En {
+                                                        "Open File Manager"
+                                                    } else {
+                                                        "Dosya Yöneticisini Aç"
+                                                    })
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        let start = this
+                                                            .saved_config
+                                                            .last_editor_dir
+                                                            .as_ref()
+                                                            .map(PathBuf::from)
+                                                            .filter(|p| p.is_dir());
+                                                        crate::editor_file_manager_ui::open_file_manager_window(
+                                                            start,
+                                                            this.dark_mode,
+                                                            this.lang,
+                                                            cx,
+                                                        );
+                                                    })),
                                             ),
                                     ),
                             )

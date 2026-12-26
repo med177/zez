@@ -44,7 +44,18 @@ impl MedCliApp {
                 } else {
                     param.placeholder.clone()
                 };
-                let def = param.default.clone();
+                let def = match (param.effective_kind(), self.initial_path.as_ref()) {
+                    ("dir", Some(p)) => {
+                        let d = if p.is_dir() {
+                            p.as_path()
+                        } else {
+                            p.parent().unwrap_or(p.as_path())
+                        };
+                        d.to_string_lossy().into_owned()
+                    }
+                    ("file", Some(p)) if p.is_file() => p.to_string_lossy().into_owned(),
+                    _ => param.default.clone(),
+                };
                 let ent: Entity<InputState> = cx.new(|cx| {
                     let st = InputState::new(window, cx).placeholder(ph);
                     if def.is_empty() {

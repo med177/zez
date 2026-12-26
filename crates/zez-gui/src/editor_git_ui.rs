@@ -716,6 +716,25 @@ impl CodeEditorView {
             ))
             .child(div().flex_1())
             .child(activity_item(
+                "ed-act-file-manager",
+                IconName::HardDrive,
+                if self.lang == Lang::En {
+                    "File Manager (New Window)"
+                } else {
+                    "Dosya Yöneticisi (Ayrı Pencere)"
+                },
+                false,
+                None,
+                Box::new(cx.listener(|this, _, _, cx| {
+                    crate::editor_file_manager_ui::open_file_manager_window(
+                        this.root_dir.clone(),
+                        this.dark_mode,
+                        this.lang,
+                        cx,
+                    );
+                })),
+            ))
+            .child(activity_item(
                 "ed-act-settings",
                 IconName::Braces,
                 if self.lang == Lang::En {

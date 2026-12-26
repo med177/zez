@@ -407,6 +407,11 @@ enum Commands {
         #[clap(long, default_value = "0")]
         max_events: usize,
     },
+    /// Dosya Yöneticisi işlemleri ve GUI başlatıcı
+    Fm {
+        #[command(subcommand)]
+        action: cli::fm::FmAction,
+    },
     Plugin {
         #[command(subcommand)]
         action: cli::plugin::PluginAction,
@@ -1022,6 +1027,7 @@ async fn dispatch_cli(cli: Cli) -> Result<()> {
                 })?;
             }
         }
+        Commands::Fm { action } => cli::fm::run(action).await?,
         Commands::Plugin { action } => cli::plugin::run(action).await?,
         Commands::Net(cmd) => cli::net::run(cmd).await?,
         Commands::Files(cmd) => cli::files::run(cmd).await?,

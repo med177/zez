@@ -14,6 +14,17 @@
         {
             "type": "lldb",
             "request": "launch",
+            "name": "Debug: GUI (Dosya Yöneticisi)",
+            "cargo": {
+                "args": ["build", "-p", "zez-gui"],
+                "filter": { "name": "zez-gui", "kind": "bin" }
+            },
+            "args": ["--fm", "${workspaceFolder}"],
+            "cwd": "${workspaceFolder}"
+        },
+        {
+            "type": "lldb",
+            "request": "launch",
             "name": "Debug: ping",
             "cargo": {
                 "args": ["build", "--bin=zez"],

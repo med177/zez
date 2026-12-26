@@ -358,6 +358,7 @@ pub(crate) struct CodeEditorView {
     pub(crate) focus_handle: FocusHandle,
     pub(crate) user_settings: zez::UserSettings,
     pub(crate) keybindings: BTreeMap<String, String>,
+    pub(crate) fm_keybindings: BTreeMap<String, String>,
     pub(crate) pref_tab: crate::editor_settings_ui::PreferencesTab,
     pub(crate) pref_search_input: Entity<InputState>,
     pub(crate) pref_settings_json: Entity<TextareaState>,
@@ -448,6 +449,7 @@ impl CodeEditorView {
 
         let user_settings = zez::load_user_settings();
         let keybindings = zez::resolve_keybindings(&zez::load_user_keybindings());
+        let fm_keybindings = zez::resolve_fm_keybindings(&zez::load_fm_keybindings());
         let focus_handle = cx.focus_handle();
         let pref_search_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(if lang == Lang::En {
@@ -697,6 +699,7 @@ impl CodeEditorView {
             focus_handle,
             user_settings,
             keybindings,
+            fm_keybindings,
             pref_tab: crate::editor_settings_ui::PreferencesTab::Settings,
             pref_search_input,
             pref_settings_json,
@@ -706,17 +709,48 @@ impl CodeEditorView {
             _pref_search_sub: pref_search_sub,
         };
 
-        if let Some(dir) = initial_dir {
-            view.set_root_dir(dir, false, window, cx);
+        if let Some(dir) = initial_dir.as_ref() {
+            view.set_root_dir(dir.clone(), false, window, cx);
         }
-        for file in initial_files {
-            if file.is_file() {
-                view.open_file_in_tab_internal(file, false, window, cx);
+        let dir_matches = |file: &std::path::Path| match initial_dir.as_ref() {
+            Some(dir) => {
+                if cfg!(target_os = "windows") {
+                    let f = file.to_string_lossy().to_ascii_lowercase();
+                    let d = dir.to_string_lossy().to_ascii_lowercase();
+                    f.starts_with(&d)
+                } else {
+                    file.starts_with(dir)
+                }
             }
-        }
-        if let Some(active_path) = initial_active_file {
-            if let Some(idx) = view.tabs.iter().position(|t| t.path == active_path) {
-                view.active_tab = Some(idx);
+            None => true,
+        };
+        let same_as_last_dir = match (initial_dir.as_ref(), cfg.last_editor_dir.as_ref()) {
+            (Some(d), Some(last)) => {
+                if cfg!(target_os = "windows") {
+                    d.to_string_lossy()
+                        .eq_ignore_ascii_case(last.trim_end_matches(['\\', '/']))
+                        || d.to_string_lossy()
+                            .trim_end_matches(['\\', '/'])
+                            .eq_ignore_ascii_case(last.trim_end_matches(['\\', '/']))
+                } else {
+                    d == std::path::Path::new(last)
+                }
+            }
+            (None, _) => true,
+            (Some(_), None) => false,
+        };
+        if same_as_last_dir {
+            for file in initial_files {
+                if file.is_file() && dir_matches(&file) {
+                    view.open_file_in_tab_internal(file, false, window, cx);
+                }
+            }
+            if let Some(active_path) = initial_active_file {
+                if dir_matches(&active_path) {
+                    if let Some(idx) = view.tabs.iter().position(|t| t.path == active_path) {
+                        view.active_tab = Some(idx);
+                    }
+                }
             }
         }
 

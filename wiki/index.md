@@ -6,6 +6,7 @@ Bu dizin, `zez` projesinde çalışan geliştiriciler ve AI agent'lar için **te
 
 ## Temel Sayfalar
 - [architecture.md](architecture.md) — Ortak çekirdek (`src/tools/`), modüler CLI (`src/cli/`) ve GUI (`crates/zez-gui/src/`) mimari sınırları ile modül haritası.
+- [lessons-learned.md](lessons-learned.md) — Yaşanıp çözülen gerçek hatalar, GPUI odak/kısayol tuzakları ve canlı test dersleri.
 - [log.md](log.md) — Kronolojik geliştirme, karar ve plan günlüğü (yalnızca sona eklenir).
 - [backlog.md](backlog.md) — Henüz plana dönüşmemiş fikirler, bilinen eksikler ve teknik borçlar.
 
@@ -44,3 +45,5 @@ Bu dizin, `zez` projesinde çalışan geliştiriciler ve AI agent'lar için **te
 - [plans/2026-12-26-editor-zoom-and-autoscroll.md](plans/2026-12-26-editor-zoom-and-autoscroll.md) — `[tamamlandı]` Kod editörü orta alanda `Ctrl+MouseScroll` zoom (kod + tüm önizlemeler) ve orta tuş otomatik kaydırma kilidi.
 - [plans/2026-12-26-performance-optimization.md](plans/2026-12-26-performance-optimization.md) — `[tamamlandı]` Uygulama geneli performans iyileştirme yol haritası (Faz 1–5 tamamlandı).
 - [plans/2026-12-26-vscode-settings-and-keybindings.md](plans/2026-12-26-vscode-settings-and-keybindings.md) — `[tamamlandı]` VS Code tarzı `settings.json`, `keybindings.json`, Preferences UI ve güvenilir kısayol yönlendiricisi.
+- [plans/2026-12-26-in-app-file-manager.md](plans/2026-12-26-in-app-file-manager.md) — `[tamamlandı]` Kod editörü Activity Bar butonu ve orta alanda Windows Explorer benzeri uygulama içi dosya yöneticisi.
+- [plans/2026-12-26-file-manager-hardening-and-perf.md](plans/2026-12-26-file-manager-hardening-and-perf.md) — `[tamamlandı]` Dosya yöneticisi güvenlik/doğruluk düzeltmeleri, UI blokaj kaldırma, sanallaştırma ve modüler bölme (Paket A + B).

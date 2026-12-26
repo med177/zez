@@ -13,6 +13,7 @@ pub mod editor_lsp;
 pub mod editor_preview;
 pub mod editor_terminal;
 pub mod extras;
+pub mod file_manager;
 pub mod files;
 pub mod files_extra;
 pub mod files_more;

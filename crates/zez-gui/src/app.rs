@@ -144,6 +144,7 @@ pub(crate) struct MedCliApp {
     pub(crate) plugins_list: Vec<zez::LoadedPlugin>,
     pub(crate) plugin_manage_mode: bool,
     pub(crate) selected_plugin_idx: usize,
+    pub(crate) initial_path: Option<PathBuf>,
 
     // Çıktı ve çalışma durumu
     pub(crate) is_running: bool,
@@ -384,6 +385,7 @@ impl MedCliApp {
             plugins_list,
             plugin_manage_mode: true,
             selected_plugin_idx: 0,
+            initial_path: None,
 
             is_running: false,
             last_status: None,

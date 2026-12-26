@@ -5,6 +5,7 @@ mod app;
 mod app_actions;
 mod cli_preview;
 mod editor_actions;
+mod editor_file_manager_ui;
 mod editor_git_ui;
 mod editor_github_ui;
 mod editor_launch;
@@ -128,57 +129,160 @@ pub(crate) const WIDE_PADDING_BREAKPOINT_PX: f32 = 1400.;
 
 pub(crate) use app::{MedCliApp, RagChatTurn};
 
+fn parse_fm_launch_arg() -> Option<Option<PathBuf>> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        if a == "--fm" || a == "--explorer" || a == "--file-manager" {
+            let next = args
+                .get(i + 1)
+                .filter(|s| !s.starts_with('-'))
+                .map(PathBuf::from);
+            return Some(next);
+        }
+        if let Some(rest) = a
+            .strip_prefix("--fm=")
+            .or_else(|| a.strip_prefix("--explorer="))
+            .or_else(|| a.strip_prefix("--file-manager="))
+        {
+            let trimmed = rest.trim();
+            return Some((!trimmed.is_empty()).then(|| PathBuf::from(trimmed)));
+        }
+        i += 1;
+    }
+    None
+}
+
+fn parse_editor_launch_arg() -> Option<Option<PathBuf>> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        if a == "--editor" || a == "--code" {
+            let next = args
+                .get(i + 1)
+                .filter(|s| !s.starts_with('-'))
+                .map(PathBuf::from);
+            return Some(next);
+        }
+        if let Some(rest) = a
+            .strip_prefix("--editor=")
+            .or_else(|| a.strip_prefix("--code="))
+        {
+            let trimmed = rest.trim();
+            return Some((!trimmed.is_empty()).then(|| PathBuf::from(trimmed)));
+        }
+        i += 1;
+    }
+    None
+}
+
+fn parse_toolkit_launch_arg() -> Option<Option<PathBuf>> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        if a == "--toolkit" {
+            let next = args
+                .get(i + 1)
+                .filter(|s| !s.starts_with('-'))
+                .map(PathBuf::from);
+            return Some(next);
+        }
+        if let Some(rest) = a.strip_prefix("--toolkit=") {
+            let trimmed = rest.trim();
+            return Some((!trimmed.is_empty()).then(|| PathBuf::from(trimmed)));
+        }
+        i += 1;
+    }
+    None
+}
+
 fn main() {
-    gpui_kit::application().with_assets(AppAssets).run(|cx| {
-        gpui_kit::init(cx);
-        theme::install_vscode_dark_theme(cx);
-        cx.bind_keys([
-            KeyBinding::new("ctrl-k", OpenPalette, None),
-            KeyBinding::new("escape", ClosePalette, None),
-            KeyBinding::new("ctrl-l", ClearOutput, None),
-            KeyBinding::new("ctrl-h", ToggleHistory, None),
-            KeyBinding::new("ctrl-shift-c", CopyOutput, None),
-            KeyBinding::new("ctrl-s", SaveEditorFile, None),
-            KeyBinding::new("ctrl-shift-s", SaveAllEditorFiles, None),
-            KeyBinding::new("ctrl-w", CloseEditorTab, None),
-            KeyBinding::new("ctrl-tab", NextEditorTab, None),
-            KeyBinding::new("ctrl-shift-tab", PrevEditorTab, None),
-            KeyBinding::new("ctrl-p", QuickOpenEditor, None),
-            KeyBinding::new("ctrl-shift-f", GlobalSearchEditor, None),
-            KeyBinding::new("alt-shift-f", FormatEditorFile, None),
-            KeyBinding::new("ctrl-g", GoToEditorLine, None),
-            KeyBinding::new("ctrl-=", ZoomInEditor, None),
-            KeyBinding::new("ctrl-+", ZoomInEditor, None),
-            KeyBinding::new("ctrl-shift-=", ZoomInEditor, None),
-            KeyBinding::new("ctrl--", ZoomOutEditor, None),
-            KeyBinding::new("ctrl-0", ZoomResetEditor, None),
-            KeyBinding::new("ctrl-`", ToggleEditorTerminal, None),
-            KeyBinding::new("ctrl-j", ToggleEditorTerminal, None),
-            KeyBinding::new("f5", RunLaunchConfig, None),
-            KeyBinding::new("ctrl-shift-b", BuildLaunchConfig, None),
-            KeyBinding::new("f12", GotoDefinition, None),
-        ]);
+    let fm_launch = parse_fm_launch_arg();
+    let editor_launch = parse_editor_launch_arg();
+    let toolkit_launch = parse_toolkit_launch_arg();
+    gpui_kit::application()
+        .with_assets(AppAssets)
+        .run(move |cx| {
+            gpui_kit::init(cx);
+            theme::install_vscode_dark_theme(cx);
 
-        let saved_bounds = load_gui_config()
-            .window_bounds
-            .and_then(|sb| startup::gpui_bounds_from_saved(&sb));
-        let initial_bounds = saved_bounds.unwrap_or_else(|| {
-            WindowBounds::Windowed(Bounds::centered(None, size(px(1240.), px(860.)), cx))
-        });
+            if let Some(initial_dir) = fm_launch.clone() {
+                let saved = load_gui_config();
+                let dark_mode = if !saved.language.is_empty() {
+                    saved.dark_mode
+                } else {
+                    true
+                };
+                let lang = Lang::from_code(&saved.language);
+                crate::locales::set_active_lang(lang);
+                let mode = if dark_mode {
+                    ThemeMode::Dark
+                } else {
+                    ThemeMode::Light
+                };
+                Theme::change(mode, None, cx);
+                editor_file_manager_ui::open_file_manager_window(initial_dir, dark_mode, lang, cx);
+                return;
+            }
+            cx.bind_keys([
+                KeyBinding::new("ctrl-k", OpenPalette, None),
+                KeyBinding::new("escape", ClosePalette, None),
+                KeyBinding::new("ctrl-l", ClearOutput, None),
+                KeyBinding::new("ctrl-h", ToggleHistory, None),
+                KeyBinding::new("ctrl-shift-c", CopyOutput, None),
+                KeyBinding::new("ctrl-s", SaveEditorFile, None),
+                KeyBinding::new("ctrl-shift-s", SaveAllEditorFiles, None),
+                KeyBinding::new("ctrl-w", CloseEditorTab, None),
+                KeyBinding::new("ctrl-tab", NextEditorTab, None),
+                KeyBinding::new("ctrl-shift-tab", PrevEditorTab, None),
+                KeyBinding::new("ctrl-p", QuickOpenEditor, None),
+                KeyBinding::new("ctrl-shift-f", GlobalSearchEditor, None),
+                KeyBinding::new("alt-shift-f", FormatEditorFile, None),
+                KeyBinding::new("ctrl-g", GoToEditorLine, None),
+                KeyBinding::new("ctrl-=", ZoomInEditor, None),
+                KeyBinding::new("ctrl-+", ZoomInEditor, None),
+                KeyBinding::new("ctrl-shift-=", ZoomInEditor, None),
+                KeyBinding::new("ctrl--", ZoomOutEditor, None),
+                KeyBinding::new("ctrl-0", ZoomResetEditor, None),
+                KeyBinding::new("ctrl-`", ToggleEditorTerminal, None),
+                KeyBinding::new("ctrl-j", ToggleEditorTerminal, None),
+                KeyBinding::new("f5", RunLaunchConfig, None),
+                KeyBinding::new("ctrl-shift-b", BuildLaunchConfig, None),
+                KeyBinding::new("f12", GotoDefinition, None),
+            ]);
 
-        let options = WindowOptions {
-            window_bounds: Some(initial_bounds),
-            window_min_size: Some(size(px(480.), px(520.))),
-            titlebar: Some(TitlebarOptions {
-                title: Some("zez — Araç Kutusu & Kod Editörü".into()),
+            let saved_bounds = load_gui_config()
+                .window_bounds
+                .and_then(|sb| startup::gpui_bounds_from_saved(&sb));
+            let initial_bounds = saved_bounds.unwrap_or_else(|| {
+                WindowBounds::Windowed(Bounds::centered(None, size(px(1240.), px(860.)), cx))
+            });
+
+            let options = WindowOptions {
+                window_bounds: Some(initial_bounds),
+                window_min_size: Some(size(px(480.), px(520.))),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("zez — Araç Kutusu & Kod Editörü".into()),
+                    ..Default::default()
+                }),
                 ..Default::default()
-            }),
-            ..Default::default()
-        };
+            };
 
-        gpui_kit::open_window(options, cx, |window, cx| {
-            cx.new(|cx| startup::AppShell::new(window, cx))
-        })
-        .detach();
-    });
+            let initial_editor_dir = editor_launch.clone().flatten().filter(|p| p.exists());
+            let initial_toolkit_path = toolkit_launch.clone().flatten().filter(|p| p.exists());
+            gpui_kit::open_window(options, cx, move |window, cx| {
+                cx.new(|cx| {
+                    startup::AppShell::new_with_launch(
+                        initial_editor_dir,
+                        initial_toolkit_path,
+                        window,
+                        cx,
+                    )
+                })
+            })
+            .detach();
+        });
 }

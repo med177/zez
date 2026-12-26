@@ -95,6 +95,18 @@ pub use tools::extras::{
     run_secrets_scan, run_tail_follow, run_tail_snapshot, PortProcessEntry, SecretFinding,
     SecretScanReport, TailOptions,
 };
+pub use tools::file_manager::{
+    all_fm_commands, copy_entry_recursive, create_file_manager_shortcut,
+    diff_fm_keybindings_from_defaults, duplicate_file_manager_entries, file_manager_kind_label,
+    fm_default_keybindings_map, format_file_manager_time, inspect_file_manager_entry,
+    list_file_manager_dir, list_file_manager_drives, list_file_manager_quick_places,
+    load_fm_keybindings, open_with_system_default, paste_file_manager_entries,
+    render_image_thumbnail_rgba, resolve_fm_keybindings, reveal_in_system_explorer,
+    save_fm_keybindings, sort_file_manager_entries, split_path_breadcrumbs,
+    unique_destination_path, zez_fm_keybindings_path, FileManagerClipboard, FileManagerClipboardOp,
+    FileManagerEntry, FileManagerProperties, FileManagerQuickPlace, FileManagerSortColumn,
+    FileManagerSortOrder,
+};
 pub use tools::files::{
     format_bytes, run_copy, run_du, run_hash_file, run_hash_text, run_search, DuEntry, DuReport,
     HashAlgorithm, HashResult, SearchMatch, SearchOptions,

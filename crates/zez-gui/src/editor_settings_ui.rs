@@ -11,6 +11,7 @@ pub(crate) enum PreferencesTab {
     #[default]
     Settings,
     Keybindings,
+    FmKeybindings,
     Json,
 }
 
@@ -269,6 +270,7 @@ impl CodeEditorView {
     ) -> bool {
         // 1) Kısayol kaydetme modu aktifse tuşu yakala ve komuta ata.
         if let Some(cmd_id) = self.recording_keybind_cmd.clone() {
+            let is_fm = cmd_id.starts_with("fm.");
             let key_lower = ev.keystroke.key.trim().to_ascii_lowercase();
             if key_lower == "escape" {
                 self.recording_keybind_cmd = None;
@@ -276,17 +278,33 @@ impl CodeEditorView {
                 return true;
             }
             if key_lower == "backspace" || key_lower == "delete" {
-                self.keybindings.insert(cmd_id, String::new());
-                self.recording_keybind_cmd = None;
-                self.persist_user_keybindings(cx);
-                self.refresh_preferences_json_editors(window, cx);
+                if is_fm {
+                    self.fm_keybindings.insert(cmd_id, String::new());
+                    let overrides = zez::diff_fm_keybindings_from_defaults(&self.fm_keybindings);
+                    let _ = zez::save_fm_keybindings(&overrides);
+                    self.recording_keybind_cmd = None;
+                    cx.notify();
+                } else {
+                    self.keybindings.insert(cmd_id, String::new());
+                    self.recording_keybind_cmd = None;
+                    self.persist_user_keybindings(cx);
+                    self.refresh_preferences_json_editors(window, cx);
+                }
                 return true;
             }
             if let Some(spec) = keystroke_event_to_spec(ev) {
-                self.keybindings.insert(cmd_id, spec);
-                self.recording_keybind_cmd = None;
-                self.persist_user_keybindings(cx);
-                self.refresh_preferences_json_editors(window, cx);
+                if is_fm {
+                    self.fm_keybindings.insert(cmd_id, spec);
+                    let overrides = zez::diff_fm_keybindings_from_defaults(&self.fm_keybindings);
+                    let _ = zez::save_fm_keybindings(&overrides);
+                    self.recording_keybind_cmd = None;
+                    cx.notify();
+                } else {
+                    self.keybindings.insert(cmd_id, spec);
+                    self.recording_keybind_cmd = None;
+                    self.persist_user_keybindings(cx);
+                    self.refresh_preferences_json_editors(window, cx);
+                }
                 return true;
             }
             return true;
@@ -489,11 +507,20 @@ impl CodeEditorView {
                     .child(tab_btn(
                         "pref-tab-keybinds",
                         if is_en {
-                            "Keyboard Shortcuts"
+                            "Editor Shortcuts"
                         } else {
-                            "Klavye Kısayolları"
+                            "Editör Kısayolları"
                         },
                         PreferencesTab::Keybindings,
+                    ))
+                    .child(tab_btn(
+                        "pref-tab-fm-keybinds",
+                        if is_en {
+                            "File Manager"
+                        } else {
+                            "Dosya Yöneticisi"
+                        },
+                        PreferencesTab::FmKeybindings,
                     ))
                     .child(tab_btn("pref-tab-json", "JSON", PreferencesTab::Json))
                     .child(
@@ -513,6 +540,7 @@ impl CodeEditorView {
         let content: AnyElement = match self.pref_tab {
             PreferencesTab::Settings => self.render_pref_settings_tab(is_en, cx),
             PreferencesTab::Keybindings => self.render_pref_keybindings_tab(is_en, cx),
+            PreferencesTab::FmKeybindings => self.render_pref_fm_keybindings_tab(is_en, cx),
             PreferencesTab::Json => self.render_pref_json_tab(is_en, cx),
         };
 
@@ -880,6 +908,214 @@ impl CodeEditorView {
                     }))
                     .into_any_element(),
             ))
+            .into_any_element()
+    }
+
+    fn render_pref_fm_keybindings_tab(&self, is_en: bool, cx: &mut Context<Self>) -> AnyElement {
+        let fg = cx.theme().foreground;
+        let muted = cx.theme().muted_foreground;
+        let border = cx.theme().border;
+        let primary = cx.theme().primary;
+        let query = self
+            .pref_search_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_lowercase();
+
+        let mut rows: Vec<AnyElement> = Vec::new();
+        for cmd in zez::all_fm_commands() {
+            let title = if is_en { cmd.title_en } else { cmd.title_tr };
+            let cat = if is_en {
+                cmd.category_en
+            } else {
+                cmd.category_tr
+            };
+            let current = self
+                .fm_keybindings
+                .get(cmd.id)
+                .map(String::as_str)
+                .unwrap_or(cmd.default_key);
+            if !query.is_empty()
+                && !title.to_lowercase().contains(&query)
+                && !cat.to_lowercase().contains(&query)
+                && !cmd.id.to_lowercase().contains(&query)
+                && !current.to_lowercase().contains(&query)
+            {
+                continue;
+            }
+            let is_rec = self.recording_keybind_cmd.as_deref() == Some(cmd.id);
+            let cmd_id_rec = cmd.id.to_string();
+            let cmd_id_rst = cmd.id.to_string();
+            let def_key = cmd.default_key.to_string();
+            let display_key = if is_rec {
+                if is_en {
+                    "Press a key…".to_string()
+                } else {
+                    "Tuşa basın…".to_string()
+                }
+            } else if current.is_empty() {
+                "—".to_string()
+            } else {
+                zez::format_keystroke_display(current)
+            };
+
+            rows.push(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .px_3()
+                    .py_2()
+                    .border_b_1()
+                    .border_color(border.opacity(0.6))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(fg)
+                                    .child(title),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(muted)
+                                    .child(format!("{} · {}", cat, cmd.id)),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1p5()
+                            .child(
+                                Button::new(SharedString::from(format!("fm-kb-rec-{}", cmd.id)))
+                                    .cursor_pointer()
+                                    .when(is_rec, |b| b.primary())
+                                    .when(!is_rec, |b| b.outline())
+                                    .xsmall()
+                                    .label(display_key)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.recording_keybind_cmd = Some(cmd_id_rec.clone());
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                Button::new(SharedString::from(format!("fm-kb-rst-{}", cmd.id)))
+                                    .cursor_pointer()
+                                    .ghost()
+                                    .xsmall()
+                                    .icon(IconName::Undo2)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.fm_keybindings
+                                            .insert(cmd_id_rst.clone(), def_key.clone());
+                                        let overrides = zez::diff_fm_keybindings_from_defaults(
+                                            &this.fm_keybindings,
+                                        );
+                                        let _ = zez::save_fm_keybindings(&overrides);
+                                        cx.notify();
+                                    })),
+                            ),
+                    )
+                    .into_any_element(),
+            );
+        }
+
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .overflow_hidden()
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .px_3()
+                    .py_2()
+                    .border_b_1()
+                    .border_color(border)
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(Input::new(&self.pref_search_input).small()),
+                    )
+                    .child(
+                        Button::new("fm-kb-reset-all")
+                            .cursor_pointer()
+                            .outline()
+                            .xsmall()
+                            .icon(IconName::Undo2)
+                            .label(if is_en {
+                                "Reset All"
+                            } else {
+                                "Tümünü Sıfırla"
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.fm_keybindings = zez::fm_default_keybindings_map();
+                                let _ = zez::save_fm_keybindings(&[]);
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .px_3()
+                    .py_1()
+                    .text_xs()
+                    .text_color(muted)
+                    .border_b_1()
+                    .border_color(border.opacity(0.6))
+                    .child(if is_en {
+                        format!(
+                            "Stored in {} · Click a key to record",
+                            zez::zez_fm_keybindings_path().display()
+                        )
+                    } else {
+                        format!(
+                            "Dosya: {} · Kaydetmek için kısayola tıklayın",
+                            zez::zez_fm_keybindings_path().display()
+                        )
+                    }),
+            )
+            .child(
+                div()
+                    .id("pref-fm-kb-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scrollbar()
+                    .children(rows),
+            )
+            .when(
+                self.recording_keybind_cmd
+                    .as_deref()
+                    .is_some_and(|id| id.starts_with("fm.")),
+                |d| {
+                    d.child(
+                        div()
+                            .flex_none()
+                            .px_3()
+                            .py_1p5()
+                            .bg(primary.opacity(0.12))
+                            .text_xs()
+                            .text_color(fg)
+                            .child(if is_en {
+                                "Press desired shortcut key… (Esc cancels, Backspace clears)"
+                            } else {
+                                "Yeni kısayol tuşuna basın… (Esc iptal, Backspace temizler)"
+                            }),
+                    )
+                },
+            )
             .into_any_element()
     }
 

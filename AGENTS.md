@@ -49,11 +49,12 @@ For live Windows GUI smoke-testing (UI Automation/AccessKit clicks, DPI-aware sc
 
 This repository uses the `wiki/` directory (Karpathy LLM Wiki pattern) so AI agents can track context and progress in one place:
 
-1. **Start:** Instead of scanning the entire repo, read [wiki/index.md](wiki/index.md) first; then open only the relevant `wiki/tools/*`, `wiki/decisions/*`, `wiki/plans/*`, or `wiki/architecture.md` pages.
+1. **Start:** Instead of scanning the entire repo, read [wiki/index.md](wiki/index.md) and [wiki/lessons-learned.md](wiki/lessons-learned.md) first; then open only the relevant `wiki/tools/*`, `wiki/decisions/*`, `wiki/plans/*`, or `wiki/architecture.md` pages.
 2. **Request → Plan:** For any new feature or multi-step change, copy [wiki/plans/_template.md](wiki/plans/_template.md) into `wiki/plans/YYYY-MM-DD-topic.md` and link it from `wiki/index.md`.
 3. **Decisions (ADR):** Record non-trivial technical choices as short ADRs under `wiki/decisions/` (why X over Y?).
-4. **Close:** When finished, mark the plan `tamamlandı`, record verification results, append a single summary entry to the bottom of [wiki/log.md](wiki/log.md), and update affected `wiki/tools/*`, `wiki/backlog.md`, and `wiki/index.md` pages.
-5. **No bloat:** Never paste code line-by-line into the wiki; keep boundaries, decisions, active plans, and verification summaries concise.
+4. **Lessons learned:** Whenever you hit and resolve a non-obvious bug, API pitfall, focus/shortcut issue, or failed assumption (especially caught during live testing), append a concise **English** bullet (symptom + rule only, keep the file short and prune obsolete entries) to [wiki/lessons-learned.md](wiki/lessons-learned.md) so future sessions never repeat it.
+5. **Close:** When finished, mark the plan `tamamlandı`, record verification results, append a single summary entry to the bottom of [wiki/log.md](wiki/log.md), and update affected `wiki/tools/*`, `wiki/backlog.md`, `wiki/lessons-learned.md`, and `wiki/index.md` pages.
+6. **No bloat:** Never paste code line-by-line into the wiki; keep boundaries, decisions, active plans, and verification summaries concise.
 
 ## Coding Rules
 
